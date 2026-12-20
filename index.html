@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scorex: football picks and rollover tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='10' width='54' height='52' rx='14' fill='%23c6f432'/%3E%3Ctext x='29' y='54' text-anchor='middle' font-family='Impact,Anton,sans-serif' font-size='46' fill='%230b0d10'%3ES%3C/text%3E%3Ccircle cx='54' cy='12' r='9' fill='%23f1f4f6' stroke='%230b0d10' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="claude:search" content="A football picks dashboard with a working pick generator, a 130-day rollover tracker you can update, and a results history. It has a dark theme with neon lime accents and a rotating featured-match hero. Similar to tipster and accumulator tracking sites. Uses sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--card:#12161b;--ink:#f1f4f6;--mute:#8d97a2;--line:#262d35;--lime:#c6f432;--win:#c6f432;--loss:#ff5d4d;--skip:#4a535d}
+/* To add a player photo to the hero, set --hero-photo:url(player.jpg) on :root */
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--chalk);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.top{display:flex;align-items:stretch;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;padding:14px 0;font:400 1.9rem Anton,"Bricolage Grotesque",sans-serif;font-style:italic;text-decoration:none;letter-spacing:.01em}
+.logo b{color:var(--lime);font-weight:400}
+nav{display:flex;align-items:stretch;gap:30px;flex-wrap:wrap}
+nav a{display:flex;align-items:center;margin-bottom:-1px;border-bottom:3px solid transparent;text-decoration:none;font-weight:500;color:var(--mute)}
+nav a:hover{color:var(--ink)}
+nav a.on{color:var(--lime);border-color:var(--lime)}
+.acts{display:flex;align-items:center;gap:12px}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.icon[aria-pressed="true"]{color:var(--lime);border-color:var(--lime)}
+.icon[aria-pressed="true"] svg{fill:currentColor}
+a.btn{display:inline-block;text-decoration:none}
+.hero{position:relative;overflow:hidden;margin-top:28px;min-height:430px;padding:56px 48px;border:1px solid var(--line);border-radius:28px;background:#07090b;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.hero>*{position:relative;z-index:1}
+.hero .art{position:absolute;z-index:0;inset:0 0 0 42%;background:var(--hero-photo,none) right center/cover no-repeat,radial-gradient(circle at 65% 45%,rgba(198,244,50,.32),transparent 60%),repeating-linear-gradient(115deg,transparent 0 50px,rgba(198,244,50,.16) 50px 64px,transparent 64px 130px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}
+.art svg{position:absolute;right:3%;bottom:0;height:96%;width:auto;max-width:100%}
+.tagline{display:flex;align-items:center;gap:12px;margin:0;color:var(--lime);font-size:.95rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.bars{width:28px;height:10px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--lime) 0 5px,transparent 5px 9px)}
+.sep{width:1px;height:1.1em;background:#3a424c}
+.meta{margin:26px 0 4px;font-size:1.2rem;color:#d3dae0}
+.hero h1{font:400 clamp(2.6rem,8.5vw,5.8rem)/.95 Anton,"Bricolage Grotesque",sans-serif;text-transform:uppercase;letter-spacing:.005em;margin:6px 0 18px;max-width:min(100%,900px)}
+.hero h1 i{color:var(--lime);font-size:.7em;padding:0 .1em}
+.pickline{display:flex;align-items:center;gap:16px;margin:0 0 28px;font-size:clamp(1.15rem,3vw,1.6rem)}
+.pickline strong{color:var(--lime)}
+.hud{position:absolute;z-index:2;right:20px;bottom:20px;display:flex;align-items:center;gap:10px}
+.pill{padding:10px 18px;border:1px solid var(--line);border-radius:99px;background:rgba(7,9,11,.8);font-weight:600;font-variant-numeric:tabular-nums}
+.hud .icon{border-radius:50%;background:rgba(7,9,11,.8)}
+.btn{font:600 .95rem "Instrument Sans",sans-serif;border:0;border-radius:12px;padding:12px 20px;cursor:pointer;background:var(--lime);color:#0b0d10}
+.btn.alt{background:transparent;color:inherit;border:1.5px solid currentColor}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+section{padding:56px 0 8px}
+section>h2,.wrap>section>h2{font-size:clamp(1.6rem,4vw,2.3rem);margin-bottom:6px;letter-spacing:-.02em}
+.lede{color:var(--mute);margin:0 0 22px;max-width:60ch}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-bottom:18px}
+label{display:grid;gap:4px;font-size:.85rem;color:var(--mute)}
+select{font:500 1rem "Instrument Sans",sans-serif;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th{text-align:left;font-size:.8rem;font-weight:600;color:var(--mute);padding:8px 10px;border-bottom:1.5px solid var(--ink)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td small{display:block;color:var(--mute)}
+td.o{font:700 1.05rem "Bricolage Grotesque",sans-serif}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-top:16px}
+.total strong{font:800 2rem "Bricolage Grotesque",sans-serif}
+.note{color:var(--mute);font-size:.9rem}
+.empty{padding:26px;text-align:center;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(22px,1fr));gap:5px;margin:18px 0}
+.cell{aspect-ratio:1;border-radius:5px;border:1.5px solid var(--line)}
+.cell.won{background:var(--win);border-color:var(--win)}
+.cell.lost{background:var(--loss);border-color:var(--loss)}
+.cell.skip{background:var(--skip);border-color:var(--skip)}
+.cell.next{border-color:var(--ink);border-width:2.5px}
+.stats{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:6px}
+.stats div{display:grid}
+.stats b{font:800 1.7rem "Bricolage Grotesque",sans-serif}
+.stats span{color:var(--mute);font-size:.85rem}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.chip{font:500 .9rem "Instrument Sans",sans-serif;padding:7px 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tag{font-weight:600;font-size:.85rem}
+.tag.won{color:var(--win)}.tag.lost{color:var(--loss)}.tag.skip{color:var(--mute)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.side{display:grid;gap:20px}
+.side .controls{margin:0 0 14px}
+.side .controls label{flex:1 1 110px}
+.side select{width:100%}
+.side .total strong{font-size:1.6rem}
+.slip{list-style:none;margin:16px 0 0;padding:0}
+.slip li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.slip small{display:block;color:var(--mute)}
+.slip .o{font:700 1.05rem "Bricolage Grotesque",sans-serif}
+[hidden]{display:none!important}
+#membership .panel{max-width:760px;padding:28px}
+.offer{display:flex;gap:16px;padding:20px;margin-bottom:24px;border:1px solid #3c4420;border-radius:16px;background:rgba(198,244,50,.07)}
+.offer svg{flex:none;color:var(--lime)}
+.offer h3{font-size:1.5rem;margin-bottom:6px}
+.offer p{margin:0;color:var(--mute)}
+.checks{list-style:none;margin:0 0 26px;padding:0;display:grid;gap:12px}
+.checks li{display:flex;gap:12px;align-items:baseline}
+.checks li::before{content:"\2713";color:var(--lime);font-weight:700}
+.auth{max-width:520px;margin:0 auto;padding-top:64px}
+.eyebrow{margin:0;color:var(--lime);font-size:.95rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.auth h1{font:400 clamp(2.4rem,8vw,4rem)/.95 Anton,"Bricolage Grotesque",sans-serif;text-transform:uppercase;margin:10px 0 14px}
+.auth .panel{padding:26px}
+.auth input{width:100%;font:500 1rem "Instrument Sans",sans-serif;padding:13px 14px;margin:0 0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+@media(max-width:900px){.split{grid-template-columns:1fr}.side{position:static}}
+@media(max-width:720px){.two{grid-template-columns:1fr}.hero{padding:34px 22px 96px;min-height:0}.hero .art{inset:0;opacity:.35}header.top nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;gap:22px}header.top nav a{padding:14px 0;white-space:nowrap}}
+footer{display:flex;justify-content:space-between;align-items:baseline;gap:8px 24px;flex-wrap:wrap;padding:48px 0 40px;color:var(--mute);font-size:.88rem}
+footer strong{color:var(--ink);font-weight:600}
+footer a{color:var(--lime);font-weight:600;margin-left:10px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="logo" href="#top"><svg width="36" height="36" viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="5" width="32" height="32" rx="9" fill="#c6f432"/><text x="17" y="32" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="27" fill="#0b0d10">S</text><circle cx="32" cy="7" r="5" fill="#f1f4f6" stroke="#0b0d10" stroke-width="2"/></svg>Score<b>x</b></a>
+  <nav aria-label="Sections"><a href="#top" class="on">Dashboard</a><a href="#generator">Picks</a><a href="#tracker">Rollovers</a><a href="#results">Results</a><a href="#membership">Membership</a></nav>
+  <div class="acts"><button class="icon" id="hSave" aria-pressed="false" aria-label="Save this pick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><a class="btn" id="hJoin" href="#sign-in">Join free</a></div>
+</header>
+
+<main id="top">
+<div id="viewHome">
+<div class="hero" id="hero">
+  <div class="art" aria-hidden="true">
+    <svg viewBox='0 0 520 470'>
+      <circle cx='300' cy='245' r='215' fill='#07090b' opacity='.5'/>
+      <ellipse cx='320' cy='442' rx='110' ry='11' fill='#c6f432' opacity='.18'/>
+      <path d='M430 250 L510 215 M445 300 L520 270 M420 350 L500 325' stroke='#c6f432' stroke-width='6' stroke-linecap='round' opacity='.5'/>
+      <g fill='none' stroke-linecap='round' stroke-linejoin='round'>
+        <path d='M335 160 L395 195 L430 160' stroke='#6f4630' stroke-width='22'/>
+        <path d='M340 255 L350 335 L322 410' stroke='#6f4630' stroke-width='28'/>
+        <path d='M336 365 L322 410' stroke='#c6f432' stroke-width='32'/>
+        <path d='M318 258 L250 318 L180 345' stroke='#8b5a3c' stroke-width='28'/>
+        <path d='M215 332 L180 345' stroke='#c6f432' stroke-width='32'/>
+      </g>
+      <path d='M308 404 Q350 398 380 424 L372 440 L304 432Z' fill='#f1f4f6'/>
+      <path d='M172 330 L148 356 L168 376 L196 350Z' fill='#f1f4f6'/>
+      <polygon points='292,246 362,236 378,296 330,306 296,290' fill='#eef2f4' stroke='#eef2f4' stroke-width='8' stroke-linejoin='round'/>
+      <polygon points='250,150 330,138 352,250 306,262' fill='#c6f432' stroke='#c6f432' stroke-width='16' stroke-linejoin='round'/>
+      <path d='M262 190 L342 176' stroke='#9ec71f' stroke-width='10' stroke-linecap='round'/>
+      <g fill='none' stroke-linecap='round' stroke-linejoin='round'>
+        <path d='M262 165 L215 200 L178 172' stroke='#8b5a3c' stroke-width='22'/>
+        <path d='M262 165 L246 177' stroke='#c6f432' stroke-width='28'/>
+      </g>
+      <path d='M272 126 L280 150' stroke='#8b5a3c' stroke-width='22' stroke-linecap='round'/>
+      <circle cx='268' cy='98' r='33' fill='#8b5a3c'/>
+      <path d='M236 92 Q268 52 302 90 Q270 76 236 92Z' fill='#2a1a10'/>
+      <circle cx='128' cy='385' r='30' fill='#f1f4f6'/>
+      <polygon points='128,370 142,380 137,396 119,396 114,380' fill='#12161b'/>
+      <path d='M128 370 L128 356 M142 380 L156 375 M137 396 L145 408 M119 396 L111 408 M114 380 L100 375' stroke='#12161b' stroke-width='3' stroke-linecap='round'/>
+      <path d='M78 350 Q48 388 80 428' fill='none' stroke='#c6f432' stroke-width='5' stroke-linecap='round' opacity='.6'/>
+    </svg>
+  </div>
+  <p class="tagline"><i class="bars"></i><b>Featured pick</b><span class="sep"></span><b id="hN"></b></p>
+  <p class="meta" id="hLeague"></p>
+  <h1 id="hMatch"></h1>
+  <p class="pickline"><span id="hSel"></span><span class="sep"></span><strong id="hOdds"></strong></p>
+  <div class="row"><button class="btn" id="hAdd">Add to my slip</button><a class="btn alt" href="#tracker">Track in rollover</a></div>
+  <div class="hud"><span class="pill" id="hCd"></span><button class="icon" id="hPause" aria-label="Pause rotation"></button></div>
+</div>
+
+<section id="tracker">
+  <h2>Rollover tracker</h2>
+  <p class="lede">A 130-day rollover at 1.10 odds. Log each day’s result and watch the running stake. One loss ends the run.</p>
+  <div class="panel">
+    <div class="stats">
+      <div><b id="sDay">0 / 130</b><span>Days completed</span></div>
+      <div><b id="sBal">100.00</b><span>Running stake (started at 100)</span></div>
+      <div><b id="sRec">0W 0L 0S</b><span>Won, lost, skipped</span></div>
+    </div>
+    <div class="grid" id="grid" role="img" aria-label="Progress across 130 days"></div>
+    <div class="row">
+      <button class="btn" data-r="won">Log win</button>
+      <button class="btn" data-r="lost" style="background:var(--loss);color:#fff">Log loss</button>
+      <button class="btn alt" data-r="skip">Skip day</button>
+      <button class="btn alt" id="tUndo">Undo</button>
+      <button class="btn alt" id="tReset">Reset</button>
+    </div>
+    <p class="note" id="tMsg" style="margin-bottom:0"></p>
+  </div>
+</section>
+
+<section id="results">
+  <h2>Results history</h2>
+  <p class="lede">Every pick is recorded, including the skipped ones.</p>
+  <div class="split">
+  <div class="panel">
+    <div class="chips" id="chips">
+      <button class="chip" data-f="all" aria-pressed="true">All</button>
+      <button class="chip" data-f="won" aria-pressed="false">Won</button>
+      <button class="chip" data-f="lost" aria-pressed="false">Lost</button>
+      <button class="chip" data-f="skip" aria-pressed="false">Skipped</button>
+    </div>
+    <p class="note" id="rSum"></p>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Fixture</th><th>Selection</th><th>Odds</th><th>Result</th></tr></thead><tbody id="rBody"></tbody></table></div>
+  </div>
+  <aside class="side" aria-label="Pick generator and notes">
+    <div class="panel" id="generator">
+      <h3>Pick generator</h3>
+      <p class="note" style="margin:8px 0 16px">Choose a window and a target. Scorex adds low-odds picks until the combined price reaches it.</p>
+      <div class="controls">
+        <label>Window<select id="gWin"><option value="daily">Today</option><option value="weekly" selected>This week</option></select></label>
+        <label>Target odds<select id="gTarget"><option>2.00</option><option>3.00</option><option>5.00</option></select></label>
+      </div>
+      <button class="btn" id="gGo" style="width:100%">Generate slip</button>
+      <div id="slip"></div>
+    </div>
+    <div class="panel"><h3>What 1.10 means</h3><p class="note" style="font-size:1rem">At equal stakes, a single loss wipes out the profit from ten wins. In a full rollover, one miss loses the entire running amount, so the maths works against you over long runs.</p></div>
+  </aside>
+  </div>
+</section>
+</div>
+
+<div id="viewMember" hidden>
+<section id="membership">
+  <h2>Membership</h2>
+  <p class="lede">A demo sign-up flow. It stores your email in this browser only, takes no payment and sends nothing.</p>
+  <div class="panel">
+    <div class="offer">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/></svg>
+      <div><h3>First month free</h3><p>Follow the 130-day series and try the 10-step 1.30 sprint rollover at no cost for 30 days.</p></div>
+    </div>
+    <ul class="checks">
+      <li>Daily and weekly slips from the pick generator</li>
+      <li>The 130-day 1.10 rollover tracker and full results history</li>
+      <li>The 10-step 1.30 sprint rollover while your trial or plan is active</li>
+    </ul>
+    <div id="mGuest">
+      <a class="btn" href="#sign-in" style="display:block;text-align:center">Register or sign in</a>
+      <p class="note">Verify your email, then select “Start my free month”. No card or automatic renewal.</p>
+    </div>
+    <div id="mReady" hidden>
+      <p id="mWho" style="margin-top:0"></p>
+      <button class="btn" id="mGo" style="width:100%">Start my free month</button>
+    </div>
+    <div id="mActive" hidden>
+      <p id="mStatus" style="margin-top:0"></p>
+    </div>
+    <div class="row" id="mRow" style="margin:14px 0" hidden>
+      <button class="btn alt" id="mLeave" hidden>Leave trial</button>
+      <button class="btn alt" id="mOut">Sign out</button>
+    </div>
+    <p class="note" style="margin-bottom:0">The 1.10 track stays free. After the trial, the sprint rollover would need a paid plan, and this demo collects no card details.</p>
+  </div>
+</section>
+</div>
+
+<div id="viewSign" hidden>
+<section id="signin" class="auth">
+  <p class="eyebrow">Member access</p>
+  <h1>Register or sign in</h1>
+  <p class="lede">Enter your email and we’ll send a one-time code. Verify it to create a free account or return to your existing one.</p>
+  <div class="panel">
+    <div id="sStep1">
+      <label>Email address<input id="sEmail" type="email" autocomplete="email" placeholder="name@example.com"></label>
+      <button class="btn" id="sSend" style="width:100%">Email my code</button>
+    </div>
+    <div id="sStep2" hidden>
+      <p class="note" id="sSent" style="margin-top:0"></p>
+      <label>Six-digit code<input id="sCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></label>
+      <button class="btn" id="sVerify" style="width:100%">Verify and continue</button>
+      <button class="btn alt" id="sBack" style="width:100%;margin-top:10px">Use a different email</button>
+    </div>
+    <p class="note" id="sMsg" role="status" style="margin-bottom:0"></p>
+  </div>
+  <p class="note">Your free month starts only when you choose to start it. No card needed.</p>
+</section>
+</div>
+</main>
+
+<footer><span>18+ only. Football research for entertainment, not betting advice. Sample data. All times shown in your local timezone.</span><span>Built by <strong>Abiola Ilesanmi</strong><a href="https://abiolailesanmi.vercel.app" target="_blank" rel="noopener">Portfolio</a></span></footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const base=new Date();base.setHours(0,0,0,0);
+function ko(d,t){const x=new Date(base);x.setDate(x.getDate()+d);const[h,m]=t.split(":");x.setHours(+h,+m);return x}
+const pool=[
+[0,"19:00","Premier League","Liverpool","Brentford","Home or draw",1.10],
+[0,"17:00","Süper Lig","Galatasaray","Kasımpaşa","Home or draw",1.11],
+[0,"20:00","La Liga","Real Madrid","Getafe","Over 1.5 goals",1.12],
+[0,"18:30","Serie A","Inter","Lecce","Home or draw",1.10],
+[0,"21:00","Bundesliga","Bayern","Mainz","Over 1.5 goals",1.10],
+[0,"15:00","Eredivisie","PSV","Heerenveen","Home or draw",1.12],
+[0,"16:00","Liga Portugal","Benfica","Estoril","Home or draw",1.10],
+[0,"19:45","Ligue 1","PSG","Lorient","Over 1.5 goals",1.13],
+[1,"20:00","Premier League","Man City","Fulham","Home or draw",1.11],
+[1,"18:00","Serie A","Napoli","Verona","Home or draw",1.15],
+[2,"19:30","La Liga","Barcelona","Alavés","Over 1.5 goals",1.12],
+[2,"17:30","Pro League","Club Brugge","Westerlo","Home or draw",1.14],
+[3,"20:00","Bundesliga","Leverkusen","Bochum","Home or draw",1.10],
+[3,"16:00","Scottish Prem","Celtic","Dundee","Home or draw",1.10],
+[4,"19:00","Premier League","Arsenal","Everton","Home or draw",1.12],
+[4,"15:00","Super Lig","Fenerbahçe","Rizespor","Under 5.5 goals",1.10],
+[5,"18:00","Serie A","Juventus","Cagliari","Home or draw",1.18],
+[5,"21:00","La Liga","Atlético","Valencia","Home or draw",1.17],
+[6,"17:00","Ligue 1","Monaco","Nantes","Over 1.5 goals",1.16],
+[6,"19:00","Bundesliga","Dortmund","Heidenheim","Home or draw",1.20]
+].map(([d,t,lg,h,a,sel,o])=>({k:ko(d,t),lg,h,a,sel,o,d}));
+const fmtD=d=>d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+const fmtT=d=>d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+
+// Hero: rotating upcoming picks
+const ups=pool.filter(p=>p.k>new Date()).sort((a,b)=>a.k-b.k).slice(0,4);
+if(!ups.length)ups.push(pool[0]);
+let idx=0,next=ups[0],timer=null,saved=[];
+try{saved=JSON.parse(localStorage.getItem("touchline-saved")||"[]")}catch(e){}
+const key=()=>next.h+"-"+next.a;
+const icPause='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+const icPlay='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+function tick(){const m=Math.max(0,Math.floor((next.k-new Date())/60000));$("#hCd").textContent=Math.floor(m/60)+"h "+m%60+"m to kickoff"}
+function show(i){
+  idx=i;next=ups[i];
+  $("#hLeague").textContent=next.lg+"  •  "+fmtD(next.k)+"  •  "+fmtT(next.k);
+  $("#hMatch").innerHTML=next.h+" <i>vs</i> "+next.a;
+  $("#hOdds").textContent=next.o.toFixed(2);$("#hSel").textContent=next.sel;
+  $("#hN").textContent=(i+1)+" of "+ups.length;
+  $("#hSave").setAttribute("aria-pressed",saved.includes(key()));
+  tick();
+}
+function play(){timer=setInterval(()=>show((idx+1)%ups.length),6000);$("#hPause").innerHTML=icPause;$("#hPause").setAttribute("aria-label","Pause rotation")}
+function stop(){clearInterval(timer);timer=null;$("#hPause").innerHTML=icPlay;$("#hPause").setAttribute("aria-label","Resume rotation")}
+$("#hPause").onclick=()=>timer?stop():play();
+$("#hSave").onclick=()=>{const k=key();saved=saved.includes(k)?saved.filter(x=>x!==k):[...saved,k];try{localStorage.setItem("touchline-saved",JSON.stringify(saved))}catch(e){}show(idx)};
+show(0);setInterval(tick,15000);
+matchMedia("(prefers-reduced-motion:reduce)").matches?stop():play();
+// Highlight the nav link for the section in view
+const links=[...document.querySelectorAll("nav a")];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const h=e.target.id==="hero"?"#top":"#"+e.target.id;links.forEach(a=>a.classList.toggle("on",a.getAttribute("href")===h))}}),{rootMargin:"-40% 0px -55% 0px"});
+document.querySelectorAll("#hero, section").forEach(s=>io.observe(s));
+
+// Generator
+let slip=[];
+function render(){
+  const box=$("#slip");
+  if(!slip.length){box.innerHTML='<div class="empty">No slip yet. Pick a window and a target, then select Generate slip.</div>';return}
+  const tot=slip.reduce((a,p)=>a*p.o,1);
+  box.innerHTML='<ul class="slip">'+slip.map(p=>`<li><div><b>${p.h} v ${p.a}</b><small>${p.sel} (${fmtD(p.k)}, ${fmtT(p.k)})</small></div><span class="o">${p.o.toFixed(2)}</span></li>`).join("")+`</ul><div class="total"><span class="note">${slip.length} picks. One loss defeats the slip.</span><span>Total <strong>${tot.toFixed(2)}</strong></span></div>`;
+}
+function generate(){
+  const target=parseFloat($("#gTarget").value),daily=$("#gWin").value==="daily";
+  let src=pool.filter(p=>daily?p.d===0:true).sort(()=>Math.random()-.5);
+  let out=[],t=1;
+  for(const p of src){if(t>=target)break;out.push(p);t*=p.o}
+  if(t<target){$("#slip").innerHTML='<div class="empty">Not enough fixtures in this window to reach '+target.toFixed(2)+'. Try a lower target or the weekly window.</div>';slip=[];return}
+  slip=out.sort((a,b)=>a.k-b.k);render();
+}
+$("#gGo").onclick=generate;
+$("#hAdd").onclick=()=>{if(!slip.includes(next))slip.push(next);slip.sort((a,b)=>a.k-b.k);render();$("#generator").scrollIntoView()};
+render();
+
+// Tracker
+const KEY="touchline-log";let log=[];
+try{log=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){log=[]}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(log))}catch(e){}}
+function track(){
+  let bal=100,busted=false;
+  log.forEach(r=>{if(r==="won")bal*=1.1;if(r==="lost"){bal=0;busted=true}});
+  const w=log.filter(r=>r==="won").length,l=log.filter(r=>r==="lost").length,s=log.filter(r=>r==="skip").length;
+  $("#sDay").textContent=log.length+" / 130";$("#sBal").textContent=bal.toFixed(2);$("#sRec").textContent=w+"W "+l+"L "+s+"S";
+  $("#grid").innerHTML=Array.from({length:130},(_,i)=>`<div class="cell ${log[i]||(i===log.length&&!busted?"next":"")}"></div>`).join("");
+  const done=busted||log.length>=130;
+  document.querySelectorAll("[data-r]").forEach(b=>b.disabled=done);
+  $("#tUndo").disabled=!log.length;
+  $("#tMsg").textContent=busted?"Rollover lost. The running stake went to zero. Reset to start another run.":log.length>=130?"All 130 days completed.":"Next up: day "+(log.length+1)+". At 1.10 per win, a full run multiplies the stake by roughly 232,000, which is why it almost never finishes.";
+}
+document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{log.push(b.dataset.r);save();track()});
+$("#tUndo").onclick=()=>{log.pop();save();track()};
+$("#tReset").onclick=()=>{log=[];save();track()};
+track();
+
+// Results
+const res=[
+["18 Dec","Frosinone v Lazio","Away or draw",1.10,"won"],
+["17 Dec","Sporting v Famalicão","Home or draw",1.10,"won"],
+["16 Dec","Ajax v Utrecht","Over 1.5 goals",1.11,"won"],
+["15 Dec","Roma v Genoa","Home or draw",1.12,"skip"],
+["14 Dec","Leeds v Burnley","Under 4.5 goals",1.10,"won"],
+["13 Dec","Rangers v Hibernian","Home or draw",1.10,"lost"],
+["12 Dec","Porto v Moreirense","Home or draw",1.10,"won"],
+["11 Dec","Sevilla v Girona","Over 1.5 goals",1.13,"won"],
+["10 Dec","Lille v Metz","Home or draw",1.11,"won"],
+["9 Dec","Tottenham v Wolves","Home or draw",1.12,"won"],
+["8 Dec","Atalanta v Torino","Home or draw",1.10,"skip"],
+["7 Dec","Union Berlin v Köln","Under 4.5 goals",1.10,"won"]
+];
+let filt="all";
+const lbl={won:"Won",lost:"Lost",skip:"Skipped"};
+function results(){
+  const rows=res.filter(r=>filt==="all"||r[4]===filt);
+  $("#rBody").innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="o">${r[3].toFixed(2)}</td><td><span class="tag ${r[4]}">${lbl[r[4]]}</span></td></tr>`).join("");
+  const w=res.filter(r=>r[4]==="won").length,l=res.filter(r=>r[4]==="lost").length;
+  $("#rSum").textContent="Overall: "+w+" won, "+l+" lost, "+(res.length-w-l)+" skipped. Hit rate "+Math.round(w/(w+l)*100)+"% on settled picks. At 1.10 odds, the break-even hit rate is about 91%.";
+}
+$("#chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;filt=b.dataset.f;document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b));results()};
+results();
+// Membership (demo only: nothing leaves the browser)
+const MK="touchline-member";let member=null;
+try{member=JSON.parse(localStorage.getItem(MK)||"null")}catch(e){}
+const AK="touchline-account";let account=null,pending=null;
+try{account=JSON.parse(localStorage.getItem(AK)||"null")}catch(e){}
+function saveAcc(){try{account?localStorage.setItem(AK,JSON.stringify(account)):localStorage.removeItem(AK)}catch(e){}}
+function memberView(){
+  const live=!!(account&&member&&member.email===account.email);
+  const j=$("#hJoin");j.textContent=account?"My account":"Join free";j.setAttribute("href",account?"#membership":"#sign-in");
+  $("#mGuest").hidden=!!account;$("#mReady").hidden=!account||live;$("#mActive").hidden=!live;
+  $("#mRow").hidden=!account;$("#mLeave").hidden=!live;
+  if(account)$("#mWho").textContent="Signed in as "+account.email+". Your free month starts only when you select the button below.";
+  if(live){const s=new Date(member.start),e=new Date(s);e.setDate(e.getDate()+30);$("#mStatus").textContent="You’re on the free month. It started "+fmtD(s)+" and ends "+fmtD(e)+"."}
+}
+$("#mGo").onclick=()=>{member={email:account.email,start:new Date().toISOString()};try{localStorage.setItem(MK,JSON.stringify(member))}catch(e){}memberView()};
+$("#mLeave").onclick=()=>{member=null;try{localStorage.removeItem(MK)}catch(e){}memberView()};
+$("#mOut").onclick=()=>{account=null;saveAcc();memberView()};
+// Sign in (demo: the code is shown on screen and nothing is emailed)
+function signReset(){pending=null;$("#sStep1").hidden=false;$("#sStep2").hidden=true;$("#sMsg").textContent="";$("#sCode").value=""}
+function sendCode(){
+  const v=$("#sEmail").value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(v)){$("#sMsg").textContent="Enter a valid email address, like name@example.com.";return}
+  pending={email:v,code:String(100000+Math.floor(Math.random()*900000))};
+  $("#sSent").textContent="Demo mode: nothing is emailed. Your code for "+v+" is "+pending.code+".";
+  $("#sStep1").hidden=true;$("#sStep2").hidden=false;$("#sMsg").textContent="";$("#sCode").focus();
+}
+function verify(){
+  if(!pending||$("#sCode").value.trim()!==pending.code){$("#sMsg").textContent="That code doesn’t match. Check the six digits and try again.";return}
+  account={email:pending.email};saveAcc();signReset();memberView();location.hash="#membership";
+}
+$("#sSend").onclick=sendCode;$("#sEmail").onkeydown=e=>{if(e.key==="Enter")sendCode()};
+$("#sVerify").onclick=verify;$("#sCode").onkeydown=e=>{if(e.key==="Enter")verify()};
+$("#sBack").onclick=signReset;
+memberView();
+// Views: #membership opens the Membership tab, any other hash shows the dashboard
+function route(){
+  const h=location.hash,m=h==="#membership",s=h==="#sign-in";
+  $("#viewHome").hidden=m||s;$("#viewMember").hidden=!m;$("#viewSign").hidden=!s;
+  if(s)signReset();
+  const t=m||s?null:document.getElementById(h.slice(1));
+  const on=m?"#membership":s?"":"#"+(t?t.id:"top");
+  links.forEach(a=>a.classList.toggle("on",a.getAttribute("href")===on));
+  if(t)t.scrollIntoView();else scrollTo(0,0);
+}
+addEventListener("hashchange",route);route();
+</script>
+</body>
+</html>
